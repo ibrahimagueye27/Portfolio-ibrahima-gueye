@@ -1,4 +1,21 @@
 export type FontFamily = 'Inter' | 'Poppins' | 'Montserrat' | 'Lato' | 'Playfair Display'
+export type SkillIcon = 'sparkles' | 'code' | 'briefcase'
+
+export type Skill = {
+  id?: string
+  title: string
+  detail: string
+  iconKey: SkillIcon
+  published: boolean
+}
+
+export type Experience = {
+  id?: string
+  period: string
+  title: string
+  details: string
+  published: boolean
+}
 
 export type Project = {
   id?: string
@@ -12,6 +29,18 @@ export type Project = {
   mediaType: 'image' | 'video'
   published: boolean
 }
+
+export const initialSkills: Skill[] = [
+  { title: 'Community management', detail: 'Contenus · animation · relation avec les communautés', iconKey: 'sparkles', published: true },
+  { title: 'Marketing digital', detail: 'Stratégie · visibilité · campagnes numériques', iconKey: 'code', published: true },
+  { title: 'Design & UX/UI', detail: 'Création graphique · parcours · expériences utiles', iconKey: 'briefcase', published: true },
+]
+
+export const initialExperiences: Experience[] = [
+  { period: '2024 — aujourd’hui', title: 'Sonatel Academy', details: 'Formation Référent Digital · Communication digitale et création numérique', published: true },
+  { period: '2023 — 2024', title: 'Licence 3 Communication digitale', details: 'Communication, médias numériques et stratégie de contenu', published: true },
+  { period: 'En parallèle', title: 'Projets personnels', details: 'Affiches, contenus sociaux, campagnes et expériences digitales', published: true },
+]
 
 export const initialProjects: Project[] = [
   { title: 'Badge d’accréditation', category: 'Communication événementielle', description: 'Conception d’un badge nominatif pour l’accréditation Dakar 2026.', tags: ['Dakar 2026', 'Accréditation', 'Design graphique'], accent: 'project-coral', number: '01', image: '/assets/images/badge-accreditation.jpg', mediaType: 'image', published: true },

@@ -1,7 +1,15 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { supabase } from './lib/supabase'
 import AdminPanel from './AdminPanel'
-import { initialProjects, type FontFamily, type Project } from './portfolio'
+import {
+  initialExperiences,
+  initialProjects,
+  initialSkills,
+  type Experience,
+  type FontFamily,
+  type Project,
+  type Skill,
+} from './portfolio'
 import {
   ArrowUpRight,
   BriefcaseBusiness,
@@ -18,14 +26,13 @@ import {
   X,
 } from 'lucide-react'
 
-const skills = [
-  { title: 'Community management', detail: 'Contenus · animation · relation avec les communautés', icon: Sparkles },
-  { title: 'Marketing digital', detail: 'Stratégie · visibilité · campagnes numériques', icon: Code2 },
-  { title: 'Design & UX/UI', detail: 'Création graphique · parcours · expériences utiles', icon: BriefcaseBusiness },
-]
+const skillIcons = { sparkles: Sparkles, code: Code2, briefcase: BriefcaseBusiness }
+const externalUrl = (url: string) => /^https?:\/\/\S+$/i.test(url) ? url : null
 
 function App() {
   const [projects, setProjects] = useState(initialProjects)
+  const [skills, setSkills] = useState(initialSkills)
+  const [experiences, setExperiences] = useState(initialExperiences)
   const [adminOpen, setAdminOpen] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
   const [name, setName] = useState('Ibrahima Gueye')
@@ -33,6 +40,11 @@ function App() {
   const [tagline, setTagline] = useState('Je transforme les idées en contenus, expériences et projets digitaux utiles.')
   const [about, setAbout] = useState("Je suis Ibrahima Gueye, étudiant en Licence 3 Communication digitale et futur Référent Digital, actuellement en fin de formation à la Sonatel Academy. Passionné par le numérique, la communication et la création digitale, je m'intéresse au community management, au marketing digital, au design graphique, à l'UX/UI et à la gestion de projets digitaux.")
   const [heroImage, setHeroImage] = useState('/assets/images/accreditation.jpg')
+  const [contactEmail, setContactEmail] = useState('ibrahima.gueye.prof@gmail.com')
+  const [phone, setPhone] = useState('+221 70 840 08 24')
+  const [address, setAddress] = useState('Parcelles Assainies Unité 13')
+  const [linkedinUrl, setLinkedinUrl] = useState('')
+  const [githubUrl, setGithubUrl] = useState('')
   const [bodyFont, setBodyFont] = useState<FontFamily>('Inter')
   const [headingFont, setHeadingFont] = useState<FontFamily>('Poppins')
   const [saved, setSaved] = useState(false)
@@ -59,11 +71,12 @@ function App() {
 
   useEffect(() => {
     if (!supabase) return
+    const client = supabase
 
-    void supabase.from('portfolio_profile')
-      .select('display_name, professional_title, tagline, about, photo_url, body_font, heading_font')
+    void client.from('portfolio_profile')
+      .select('display_name, professional_title, tagline, about, email, phone, address, photo_url, body_font, heading_font')
       .maybeSingle()
-      .then(({ data, error }) => {
+      .then(async ({ data, error }) => {
         if (error) {
           console.error('Impossible de charger le profil du portfolio.', error)
           return
@@ -74,10 +87,70 @@ function App() {
         setTagline(data.tagline)
         setAbout(data.about)
         setHeroImage(data.photo_url || '/assets/images/accreditation.jpg')
+        setContactEmail(data.email)
+        setPhone(data.phone)
+        setAddress(data.address)
         setBodyFont(data.body_font || 'Inter')
         setHeadingFont(data.heading_font || 'Poppins')
+
+        const { data: socialLinks, error: socialLinksError } = await client
+          .from('portfolio_profile')
+          .select('linkedin_url, github_url')
+          .maybeSingle()
+        if (socialLinksError) {
+          console.error('Impossible de charger les liens sociaux du portfolio.', socialLinksError)
+          return
+        }
+        if (socialLinks) {
+          setLinkedinUrl(socialLinks.linkedin_url || '')
+          setGithubUrl(socialLinks.github_url || '')
+        }
       })
   }, [])
+
+  useEffect(() => {
+    if (!supabase) return
+    const client = supabase
+    let current = true
+
+    void Promise.all([
+      client.from('portfolio_skills')
+        .select('id, title, detail, icon_key, display_order, published')
+        .order('display_order'),
+      client.from('portfolio_experiences')
+        .select('id, period, title, details, display_order, published')
+        .order('display_order'),
+    ]).then(([skillsResult, experiencesResult]) => {
+      if (!current) return
+      if (skillsResult.error) {
+        console.error('Impossible de charger les compétences du portfolio.', skillsResult.error)
+      } else {
+        setSkills((skillsResult.data ?? []).map(skill => ({
+          id: skill.id,
+          title: skill.title,
+          detail: skill.detail,
+          iconKey: skill.icon_key === 'code' || skill.icon_key === 'briefcase' ? skill.icon_key : 'sparkles',
+          published: skill.published,
+        })))
+      }
+
+      if (experiencesResult.error) {
+        console.error('Impossible de charger le parcours du portfolio.', experiencesResult.error)
+      } else {
+        setExperiences((experiencesResult.data ?? []).map(experience => ({
+          id: experience.id,
+          period: experience.period,
+          title: experience.title,
+          details: experience.details,
+          published: experience.published,
+        })))
+      }
+    })
+
+    return () => {
+      current = false
+    }
+  }, [sessionEmail])
 
   useEffect(() => {
     if (!supabase) return
@@ -155,15 +228,37 @@ function App() {
       professional_title: professionalTitle,
       tagline,
       about,
-      email: 'ibrahima.gueye.prof@gmail.com',
-      phone: '+221 70 840 08 24',
-      address: 'Parcelles Assainies Unité 13',
+      email: contactEmail,
+      phone,
+      address,
       photo_url: heroImage,
       body_font: bodyFont,
       heading_font: headingFont,
+      linkedin_url: linkedinUrl,
+      github_url: githubUrl,
+    }
+    if (!contactEmail.trim() || !phone.trim() || !address.trim()) {
+      setAuthError('Renseignez l’e-mail, le téléphone et l’adresse de contact.')
+      return
+    }
+    if (linkedinUrl && !externalUrl(linkedinUrl)) {
+      setAuthError('Le lien LinkedIn doit commencer par https:// ou http://.')
+      return
+    }
+    if (githubUrl && !externalUrl(githubUrl)) {
+      setAuthError('Le lien GitHub doit commencer par https:// ou http://.')
+      return
     }
     if (projects.some(project => !project.title.trim() || !project.category.trim() || !project.description.trim() || !project.image.trim())) {
       setAuthError('Chaque projet doit avoir un titre, une catégorie, une description et une image.')
+      return
+    }
+    if (skills.some(skill => !skill.title.trim() || !skill.detail.trim())) {
+      setAuthError('Chaque compétence doit avoir un titre et une description.')
+      return
+    }
+    if (experiences.some(experience => !experience.period.trim() || !experience.title.trim() || !experience.details.trim())) {
+      setAuthError('Chaque étape du parcours doit avoir une période, un titre et une description.')
       return
     }
 
@@ -212,7 +307,69 @@ function App() {
         }
       }
 
+      const { data: existingSkills, error: skillsLookupError } = await supabase.from('portfolio_skills').select('id')
+      if (skillsLookupError) throw skillsLookupError
+      const retainedSkillIds = new Set(skills.flatMap(skill => skill.id ? [skill.id] : []))
+      const removedSkillIds = (existingSkills ?? []).map(skill => skill.id).filter(id => !retainedSkillIds.has(id))
+      if (removedSkillIds.length) {
+        const { error } = await supabase.from('portfolio_skills').delete().in('id', removedSkillIds)
+        if (error) throw error
+      }
+
+      const savedSkills: Skill[] = []
+      for (let index = 0; index < skills.length; index += 1) {
+        const skill = skills[index]
+        const record = {
+          title: skill.title.trim(),
+          detail: skill.detail.trim(),
+          icon_key: skill.iconKey,
+          published: skill.published,
+          display_order: index,
+        }
+        if (skill.id) {
+          const { error } = await supabase.from('portfolio_skills').update(record).eq('id', skill.id)
+          if (error) throw error
+          savedSkills.push({ ...skill, ...record, detail: record.detail })
+        } else {
+          const { data, error } = await supabase.from('portfolio_skills').insert(record).select('id').single()
+          if (error) throw error
+          savedSkills.push({ ...skill, id: data.id })
+        }
+      }
+
+      const { data: existingExperiences, error: experiencesLookupError } = await supabase.from('portfolio_experiences').select('id')
+      if (experiencesLookupError) throw experiencesLookupError
+      const retainedExperienceIds = new Set(experiences.flatMap(experience => experience.id ? [experience.id] : []))
+      const removedExperienceIds = (existingExperiences ?? []).map(experience => experience.id).filter(id => !retainedExperienceIds.has(id))
+      if (removedExperienceIds.length) {
+        const { error } = await supabase.from('portfolio_experiences').delete().in('id', removedExperienceIds)
+        if (error) throw error
+      }
+
+      const savedExperiences: Experience[] = []
+      for (let index = 0; index < experiences.length; index += 1) {
+        const experience = experiences[index]
+        const record = {
+          period: experience.period.trim(),
+          title: experience.title.trim(),
+          details: experience.details.trim(),
+          published: experience.published,
+          display_order: index,
+        }
+        if (experience.id) {
+          const { error } = await supabase.from('portfolio_experiences').update(record).eq('id', experience.id)
+          if (error) throw error
+          savedExperiences.push({ ...experience, ...record })
+        } else {
+          const { data, error } = await supabase.from('portfolio_experiences').insert(record).select('id').single()
+          if (error) throw error
+          savedExperiences.push({ ...experience, id: data.id })
+        }
+      }
+
       setProjects(savedProjects)
+      setSkills(savedSkills)
+      setExperiences(savedExperiences)
       setSaved(true)
       window.setTimeout(() => setSaved(false), 2200)
     } catch (error) {
@@ -229,6 +386,10 @@ function App() {
   }
 
   const visibleProjects = projects.filter(project => project.published)
+  const visibleSkills = skills.filter(skill => skill.published)
+  const visibleExperiences = experiences.filter(experience => experience.published)
+  const safeLinkedinUrl = externalUrl(linkedinUrl)
+  const safeGithubUrl = externalUrl(githubUrl)
 
   return (
     <div className="site-shell" style={{ '--font-body': `'${bodyFont}'`, '--font-heading': `'${headingFont}'` } as React.CSSProperties}>
@@ -277,7 +438,10 @@ function App() {
 
         <section className="skills section-wrap">
           <div className="section-heading"><p className="section-kicker">02 / Savoir-faire</p><p className="section-note">Ce que j’apporte à chaque projet</p></div>
-          <div className="skills-grid">{skills.map(({ title, detail, icon: Icon }, index) => <article className="skill-card" key={title}><div className="skill-top"><span>0{index + 1}</span><Icon size={22} strokeWidth={1.5} /></div><h3>{title}</h3><p>{detail}</p></article>)}</div>
+          <div className="skills-grid">{visibleSkills.map((skill, index) => {
+            const Icon = skillIcons[skill.iconKey]
+            return <article className="skill-card" key={skill.id ?? skill.title}><div className="skill-top"><span>{String(index + 1).padStart(2, '0')}</span><Icon size={22} strokeWidth={1.5} /></div><h3>{skill.title}</h3><p>{skill.detail}</p></article>
+          })}</div>
         </section>
 
         <section className="work section-wrap" id="work">
@@ -287,15 +451,71 @@ function App() {
 
         <section className="journey section-wrap" id="journey">
           <div className="journey-intro"><p className="section-kicker">04 / Parcours</p><h2>Apprendre,<br /><span>faire, recommencer.</span></h2><p>Chaque étape m’a appris à regarder un problème sous un nouvel angle. Aujourd’hui, je garde cette envie de progresser dans tout ce que je construis.</p></div>
-          <div className="timeline"><div className="timeline-item"><span>2024 — aujourd’hui</span><div><h3>Sonatel Academy</h3><p>Formation Référent Digital · Communication digitale et création numérique</p></div></div><div className="timeline-item"><span>2023 — 2024</span><div><h3>Licence 3 Communication digitale</h3><p>Communication, médias numériques et stratégie de contenu</p></div></div><div className="timeline-item"><span>En parallèle</span><div><h3>Projets personnels</h3><p>Affiches, contenus sociaux, campagnes et expériences digitales</p></div></div></div>
+          <div className="timeline">{visibleExperiences.map(experience => <div className="timeline-item" key={experience.id ?? experience.title}><span>{experience.period}</span><div><h3>{experience.title}</h3><p>{experience.details}</p></div></div>)}</div>
         </section>
 
-        <section className="contact section-wrap" id="contact"><div className="contact-card"><div><p className="section-kicker">05 / Contact</p><h2>Un projet en tête ?<br /><em>Écrivons la suite.</em></h2></div><div className="contact-actions"><p>Je suis toujours partant pour découvrir une idée, échanger autour d’un projet ou simplement dire bonjour.</p><a className="button button-lime" href="mailto:ibrahima.gueye.prof@gmail.com">ibrahima.gueye.prof@gmail.com <ArrowUpRight size={17} /></a><a className="contact-phone" href="tel:+221708400824">+221 70 840 08 24 · Parcelles Assainies Unité 13</a></div></div></section>
+        <section className="contact section-wrap" id="contact"><div className="contact-card"><div><p className="section-kicker">05 / Contact</p><h2>Un projet en tête ?<br /><em>Écrivons la suite.</em></h2></div><div className="contact-actions"><p>Je suis toujours partant pour découvrir une idée, échanger autour d’un projet ou simplement dire bonjour.</p><a className="button button-lime" href={`mailto:${contactEmail}`}>{contactEmail} <ArrowUpRight size={17} /></a><a className="contact-phone" href={`tel:${phone.replace(/[^\d+]/g, '')}`}>{phone} · {address}</a></div></div></section>
       </main>
 
-      <footer className="footer section-wrap"><div className="footer-top"><div><a className="brand" href="#top"><span className="brand-mark">IG</span><span>{name}</span></a><p className="footer-noor" style={{marginTop:'10px'}}>NOOR DIGITAL</p></div><p>Communication digitale &amp; création<br />Dakar, Sénégal</p><div className="socials"><a href="#contact" aria-label="LinkedIn"><Linkedin size={18} /></a><a href="#contact" aria-label="GitHub"><Github size={18} /></a><a href="mailto:ibrahima.gueye.prof@gmail.com" aria-label="Email"><Mail size={18} /></a></div></div><div className="footer-bottom"><span>© 2026 {name}</span><span className="footer-noor">NOOR DIGITAL</span><a href="#top">Retour en haut ↑</a></div></footer>
+      <footer className="footer section-wrap"><div className="footer-top"><div><a className="brand" href="#top"><span className="brand-mark">IG</span><span>{name}</span></a><p className="footer-noor" style={{marginTop:'10px'}}>NOOR DIGITAL</p></div><p>Communication digitale &amp; création<br />{address}</p><div className="socials">{safeLinkedinUrl && <a href={safeLinkedinUrl} target="_blank" rel="noreferrer" aria-label="LinkedIn"><Linkedin size={18} /></a>}{safeGithubUrl && <a href={safeGithubUrl} target="_blank" rel="noreferrer" aria-label="GitHub"><Github size={18} /></a>}<a href={`mailto:${contactEmail}`} aria-label="Email"><Mail size={18} /></a></div></div><div className="footer-bottom"><span>© 2026 {name}</span><span className="footer-noor">NOOR DIGITAL</span><a href="#top">Retour en haut ↑</a></div></footer>
 
-      {adminOpen && <div className="admin-overlay" role="dialog" aria-modal="true" aria-labelledby="admin-title"><div className="admin-panel"><div className="admin-header"><div><p className="section-kicker">Espace privé</p><h2 id="admin-title">{sessionEmail ? 'Gérer le portfolio' : 'Connexion Admin'}</h2></div><button className="close-button" onClick={() => setAdminOpen(false)} aria-label="Fermer"><X size={20} /></button></div>{!sessionEmail ? <form onSubmit={handleLogin} className="admin-login-form"><div className="admin-status"><span className="status-dot" /> Accès réservé au propriétaire du portfolio</div><label>Adresse e-mail<input type="email" value={adminEmail} onChange={event => setAdminEmail(event.target.value)} required autoComplete="email" /></label><label>Mot de passe<input type="password" value={adminPassword} onChange={event => setAdminPassword(event.target.value)} required autoComplete="current-password" /></label>{authError && <p className="admin-error" role="alert">{authError}</p>}<button className="button button-dark admin-save" disabled={authLoading}>{authLoading ? 'Connexion en cours…' : 'Se connecter'}</button></form> : <AdminPanel name={name} setName={setName} professionalTitle={professionalTitle} setProfessionalTitle={setProfessionalTitle} tagline={tagline} setTagline={setTagline} about={about} setAbout={setAbout} heroImage={heroImage} setHeroImage={setHeroImage} bodyFont={bodyFont} setBodyFont={setBodyFont} headingFont={headingFont} setHeadingFont={setHeadingFont} projects={projects} setProjects={setProjects} onSave={() => void saveChanges()} onLogout={() => void handleLogout()} saving={saving} saved={saved} error={authError} />}</div></div>}
+      {adminOpen && (
+        <div className="admin-overlay" role="dialog" aria-modal="true" aria-labelledby="admin-title">
+          <div className="admin-panel">
+            <div className="admin-header">
+              <div><p className="section-kicker">Espace privé</p><h2 id="admin-title">{sessionEmail ? 'Gérer le portfolio' : 'Connexion Admin'}</h2></div>
+              <button className="close-button" onClick={() => setAdminOpen(false)} aria-label="Fermer"><X size={20} /></button>
+            </div>
+            {!sessionEmail ? (
+              <form onSubmit={handleLogin} className="admin-login-form">
+                <div className="admin-status"><span className="status-dot" /> Accès réservé au propriétaire du portfolio</div>
+                <label>Adresse e-mail<input type="email" value={adminEmail} onChange={event => setAdminEmail(event.target.value)} required autoComplete="email" /></label>
+                <label>Mot de passe<input type="password" value={adminPassword} onChange={event => setAdminPassword(event.target.value)} required autoComplete="current-password" /></label>
+                {authError && <p className="admin-error" role="alert">{authError}</p>}
+                <button className="button button-dark admin-save" disabled={authLoading}>{authLoading ? 'Connexion en cours…' : 'Se connecter'}</button>
+              </form>
+            ) : (
+              <AdminPanel
+                name={name}
+                setName={setName}
+                professionalTitle={professionalTitle}
+                setProfessionalTitle={setProfessionalTitle}
+                tagline={tagline}
+                setTagline={setTagline}
+                about={about}
+                setAbout={setAbout}
+                heroImage={heroImage}
+                setHeroImage={setHeroImage}
+                contactEmail={contactEmail}
+                setContactEmail={setContactEmail}
+                phone={phone}
+                setPhone={setPhone}
+                address={address}
+                setAddress={setAddress}
+                linkedinUrl={linkedinUrl}
+                setLinkedinUrl={setLinkedinUrl}
+                githubUrl={githubUrl}
+                setGithubUrl={setGithubUrl}
+                bodyFont={bodyFont}
+                setBodyFont={setBodyFont}
+                headingFont={headingFont}
+                setHeadingFont={setHeadingFont}
+                skills={skills}
+                setSkills={setSkills}
+                experiences={experiences}
+                setExperiences={setExperiences}
+                projects={projects}
+                setProjects={setProjects}
+                onSave={() => void saveChanges()}
+                onLogout={() => void handleLogout()}
+                saving={saving}
+                saved={saved}
+                error={authError}
+              />
+            )}
+          </div>
+        </div>
+      )}
     </div>
   )
 }

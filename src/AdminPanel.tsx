@@ -1,7 +1,14 @@
 import { useState, type ChangeEvent } from 'react'
 import { Check, ImagePlus, Plus, X } from 'lucide-react'
 import { supabase } from './lib/supabase'
-import { fontFamilies, type FontFamily, type Project } from './portfolio'
+import {
+  fontFamilies,
+  type Experience,
+  type FontFamily,
+  type Project,
+  type Skill,
+  type SkillIcon,
+} from './portfolio'
 
 type AdminPanelProps = {
   name: string
@@ -14,10 +21,24 @@ type AdminPanelProps = {
   setAbout: (value: string) => void
   heroImage: string
   setHeroImage: (value: string) => void
+  contactEmail: string
+  setContactEmail: (value: string) => void
+  phone: string
+  setPhone: (value: string) => void
+  address: string
+  setAddress: (value: string) => void
+  linkedinUrl: string
+  setLinkedinUrl: (value: string) => void
+  githubUrl: string
+  setGithubUrl: (value: string) => void
   bodyFont: FontFamily
   setBodyFont: (value: FontFamily) => void
   headingFont: FontFamily
   setHeadingFont: (value: FontFamily) => void
+  skills: Skill[]
+  setSkills: (skills: Skill[]) => void
+  experiences: Experience[]
+  setExperiences: (experiences: Experience[]) => void
   projects: Project[]
   setProjects: (projects: Project[]) => void
   onSave: () => void
@@ -94,8 +115,24 @@ function ImageField({ label, value, onChange }: { label: string; value: string; 
 }
 
 function AdminPanel(props: AdminPanelProps) {
+  const updateSkill = (index: number, patch: Partial<Skill>) => {
+    props.setSkills(props.skills.map((skill, skillIndex) => skillIndex === index ? { ...skill, ...patch } : skill))
+  }
+
+  const updateExperience = (index: number, patch: Partial<Experience>) => {
+    props.setExperiences(props.experiences.map((experience, experienceIndex) => experienceIndex === index ? { ...experience, ...patch } : experience))
+  }
+
   const updateProject = (index: number, patch: Partial<Project>) => {
     props.setProjects(props.projects.map((project, projectIndex) => projectIndex === index ? { ...project, ...patch } : project))
+  }
+
+  const addSkill = () => {
+    props.setSkills([...props.skills, { title: '', detail: '', iconKey: 'sparkles', published: true }])
+  }
+
+  const addExperience = () => {
+    props.setExperiences([...props.experiences, { period: '', title: '', details: '', published: true }])
   }
 
   const addProject = () => {
@@ -125,6 +162,15 @@ function AdminPanel(props: AdminPanelProps) {
         <label>Phrase d’accroche<textarea value={props.tagline} onChange={event => props.setTagline(event.target.value)} rows={3} required /></label>
         <label>À propos<textarea value={props.about} onChange={event => props.setAbout(event.target.value)} rows={5} required /></label>
         <ImageField label="Image principale" value={props.heroImage} onChange={props.setHeroImage} />
+        <div className="admin-fields-grid">
+          <label>E-mail de contact<input type="email" value={props.contactEmail} onChange={event => props.setContactEmail(event.target.value)} required /></label>
+          <label>Téléphone<input type="tel" value={props.phone} onChange={event => props.setPhone(event.target.value)} required /></label>
+          <label>Adresse<input value={props.address} onChange={event => props.setAddress(event.target.value)} required /></label>
+        </div>
+        <div className="admin-fields-grid">
+          <label>Lien LinkedIn<input type="url" value={props.linkedinUrl} onChange={event => props.setLinkedinUrl(event.target.value)} placeholder="https://…" /></label>
+          <label>Lien GitHub<input type="url" value={props.githubUrl} onChange={event => props.setGithubUrl(event.target.value)} placeholder="https://…" /></label>
+        </div>
       </section>
 
       <section className="admin-section">
@@ -142,6 +188,50 @@ function AdminPanel(props: AdminPanelProps) {
           </label>
         </div>
         <p className="admin-help">L’aperçu du site se met à jour immédiatement. Enregistrez pour conserver les polices choisies.</p>
+      </section>
+
+      <section className="admin-section">
+        <div className="admin-project-heading"><h3>Savoir-faire</h3><span>{props.skills.length} compétence{props.skills.length > 1 ? 's' : ''}</span></div>
+        {props.skills.map((skill, index) => (
+          <article className="admin-project-editor" key={skill.id ?? `new-skill-${index}`}>
+            <div className="admin-project-editor-heading">
+              <strong>{skill.title || `Nouvelle compétence ${index + 1}`}</strong>
+              <button type="button" className="icon-button" onClick={() => props.setSkills(props.skills.filter((_, itemIndex) => itemIndex !== index))} aria-label={`Supprimer ${skill.title || 'cette compétence'}`}><X size={17} /></button>
+            </div>
+            <div className="admin-fields-grid">
+              <label>Titre<input value={skill.title} onChange={event => updateSkill(index, { title: event.target.value })} required /></label>
+              <label>Icône
+                <select value={skill.iconKey} onChange={event => updateSkill(index, { iconKey: event.target.value as SkillIcon })}>
+                  <option value="sparkles">Étincelles</option>
+                  <option value="code">Code</option>
+                  <option value="briefcase">Mallette</option>
+                </select>
+              </label>
+            </div>
+            <label>Description<textarea value={skill.detail} onChange={event => updateSkill(index, { detail: event.target.value })} rows={2} required /></label>
+            <label className="admin-publish-toggle"><input type="checkbox" checked={skill.published} onChange={event => updateSkill(index, { published: event.target.checked })} /> Publier cette compétence</label>
+          </article>
+        ))}
+        <button type="button" className="add-project" onClick={addSkill}><Plus size={16} /> Ajouter une compétence</button>
+      </section>
+
+      <section className="admin-section">
+        <div className="admin-project-heading"><h3>Parcours</h3><span>{props.experiences.length} étape{props.experiences.length > 1 ? 's' : ''}</span></div>
+        {props.experiences.map((experience, index) => (
+          <article className="admin-project-editor" key={experience.id ?? `new-experience-${index}`}>
+            <div className="admin-project-editor-heading">
+              <strong>{experience.title || `Nouvelle étape ${index + 1}`}</strong>
+              <button type="button" className="icon-button" onClick={() => props.setExperiences(props.experiences.filter((_, itemIndex) => itemIndex !== index))} aria-label={`Supprimer ${experience.title || 'cette étape'}`}><X size={17} /></button>
+            </div>
+            <div className="admin-fields-grid">
+              <label>Période<input value={experience.period} onChange={event => updateExperience(index, { period: event.target.value })} required /></label>
+              <label>Titre<input value={experience.title} onChange={event => updateExperience(index, { title: event.target.value })} required /></label>
+            </div>
+            <label>Description<textarea value={experience.details} onChange={event => updateExperience(index, { details: event.target.value })} rows={2} required /></label>
+            <label className="admin-publish-toggle"><input type="checkbox" checked={experience.published} onChange={event => updateExperience(index, { published: event.target.checked })} /> Publier cette étape</label>
+          </article>
+        ))}
+        <button type="button" className="add-project" onClick={addExperience}><Plus size={16} /> Ajouter une étape</button>
       </section>
 
       <section className="admin-section admin-projects">

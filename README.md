@@ -10,6 +10,7 @@ Le portfolio présente cinq nouvelles réalisations illustrées : un badge, une 
 - Appliquer les migrations du dossier `supabase/migrations` sur le projet Supabase.
 - La migration `20261201112000_replace_portfolio_projects.sql` remplace les anciennes réalisations ; la vidéo y reste non publiée.
 - La migration `20261201113000_hide_unhosted_video.sql` masque aussi la vidéo si la migration précédente a déjà été appliquée.
+- La migration `20261201120000_complete_portfolio_content.sql` ajoute et initialise les compétences, le parcours et les coordonnées ; elle crée aussi les tables administrables `portfolio_skills` et `portfolio_experiences`.
 - Créer le compte administrateur Supabase Auth `ibrahima.gueye.prof@gmail.com`.
 - Se connecter depuis le bouton **Admin**. Les images importées sont stockées dans le bucket public `portfolio-assets` ; seuls les visiteurs peuvent les lire, et seul le compte administrateur peut en envoyer ou en modifier.
 
