@@ -1,0 +1,4 @@
+node_modules/
+.env
+/public/assets/videos/video-3.mov
+/dist/assets/videos/video-3.mov
