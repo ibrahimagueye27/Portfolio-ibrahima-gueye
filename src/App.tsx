@@ -5,8 +5,11 @@ import {
   initialExperiences,
   initialProjects,
   initialSkills,
+  type Certification,
+  type EmploymentStatus,
   type Experience,
   type FontFamily,
+  type LearningResource,
   type Project,
   type Skill,
 } from './portfolio'
@@ -16,6 +19,7 @@ import {
   ChevronRight,
   Code2,
   ExternalLink,
+  FileText,
   Github,
   GraduationCap,
   Linkedin,
@@ -27,10 +31,21 @@ import {
 } from 'lucide-react'
 
 const skillIcons = { sparkles: Sparkles, code: Code2, briefcase: BriefcaseBusiness }
+const adminAddress = 'ibrahima.gueye.prof@gmail.com'
+const employmentStatuses: EmploymentStatus[] = ['employed', 'internship', 'available', 'freelance']
+const employmentStatusLabels: Record<EmploymentStatus, string> = {
+  employed: 'En poste',
+  internship: 'En stage',
+  available: 'Disponible',
+  freelance: 'Disponible en freelance',
+}
 const externalUrl = (url: string) => /^https?:\/\/\S+$/i.test(url) ? url : null
+const portfolioUrl = (url: string) => externalUrl(url) ?? (/^\/(?!\/)\S*$/.test(url) ? url : null)
 
 function App() {
   const [projects, setProjects] = useState(initialProjects)
+  const [resources, setResources] = useState<LearningResource[]>([])
+  const [certifications, setCertifications] = useState<Certification[]>([])
   const [skills, setSkills] = useState(initialSkills)
   const [experiences, setExperiences] = useState(initialExperiences)
   const [adminOpen, setAdminOpen] = useState(false)
@@ -47,11 +62,13 @@ function App() {
   const [githubUrl, setGithubUrl] = useState('')
   const [bodyFont, setBodyFont] = useState<FontFamily>('Inter')
   const [headingFont, setHeadingFont] = useState<FontFamily>('Poppins')
+  const [employmentStatus, setEmploymentStatus] = useState<EmploymentStatus | ''>('')
+  const [maintenanceMode, setMaintenanceMode] = useState(false)
   const [saved, setSaved] = useState(false)
   const [saving, setSaving] = useState(false)
   const [authError, setAuthError] = useState('')
   const [sessionEmail, setSessionEmail] = useState<string | null>(null)
-  const [adminEmail, setAdminEmail] = useState('ibrahima.gueye.prof@gmail.com')
+  const [adminEmail, setAdminEmail] = useState(adminAddress)
   const [adminPassword, setAdminPassword] = useState('')
   const [authLoading, setAuthLoading] = useState(false)
 
@@ -74,9 +91,9 @@ function App() {
     const client = supabase
 
     void client.from('portfolio_profile')
-      .select('display_name, professional_title, tagline, about, email, phone, address, photo_url, body_font, heading_font')
+      .select('display_name, professional_title, tagline, about, email, phone, address, photo_url, body_font, heading_font, linkedin_url, github_url')
       .maybeSingle()
-      .then(async ({ data, error }) => {
+      .then(({ data, error }) => {
         if (error) {
           console.error('Impossible de charger le profil du portfolio.', error)
           return
@@ -92,19 +109,21 @@ function App() {
         setAddress(data.address)
         setBodyFont(data.body_font || 'Inter')
         setHeadingFont(data.heading_font || 'Poppins')
+        setLinkedinUrl(data.linkedin_url || '')
+        setGithubUrl(data.github_url || '')
+      })
 
-        const { data: socialLinks, error: socialLinksError } = await client
-          .from('portfolio_profile')
-          .select('linkedin_url, github_url')
-          .maybeSingle()
-        if (socialLinksError) {
-          console.error('Impossible de charger les liens sociaux du portfolio.', socialLinksError)
+    void client.from('portfolio_profile')
+      .select('employment_status, maintenance_mode')
+      .maybeSingle()
+      .then(({ data, error }) => {
+        if (error) {
+          console.error('Impossible de charger le statut et le mode maintenance.', error)
           return
         }
-        if (socialLinks) {
-          setLinkedinUrl(socialLinks.linkedin_url || '')
-          setGithubUrl(socialLinks.github_url || '')
-        }
+        if (!data) return
+        setEmploymentStatus(employmentStatuses.find(status => status === data.employment_status) ?? '')
+        setMaintenanceMode(data.maintenance_mode ?? false)
       })
   }, [])
 
@@ -143,6 +162,56 @@ function App() {
           title: experience.title,
           details: experience.details,
           published: experience.published,
+        })))
+      }
+    })
+
+    return () => {
+      current = false
+    }
+  }, [sessionEmail])
+
+  useEffect(() => {
+    if (!supabase) return
+    const client = supabase
+    let current = true
+
+    void Promise.all([
+      client.from('portfolio_learning_resources')
+        .select('id, title, description, module, theme, competence, resource_type, resource_url, published, display_order')
+        .order('display_order'),
+      client.from('portfolio_certifications')
+        .select('id, title, issuer, obtained_at, verification_url, attachment_url, published, display_order')
+        .order('display_order'),
+    ]).then(([resourcesResult, certificationsResult]) => {
+      if (!current) return
+      if (resourcesResult.error) {
+        console.error('Impossible de charger les ressources pédagogiques.', resourcesResult.error)
+      } else {
+        setResources((resourcesResult.data ?? []).map(resource => ({
+          id: resource.id,
+          title: resource.title,
+          description: resource.description,
+          module: resource.module,
+          theme: resource.theme,
+          competence: resource.competence,
+          type: resource.resource_type === 'link' ? 'link' : 'file',
+          url: resource.resource_url,
+          published: resource.published,
+        })))
+      }
+
+      if (certificationsResult.error) {
+        console.error('Impossible de charger les certifications.', certificationsResult.error)
+      } else {
+        setCertifications((certificationsResult.data ?? []).map(certification => ({
+          id: certification.id,
+          title: certification.title,
+          issuer: certification.issuer,
+          obtainedAt: certification.obtained_at,
+          verificationUrl: certification.verification_url,
+          attachmentUrl: certification.attachment_url,
+          published: certification.published,
         })))
       }
     })
@@ -210,7 +279,7 @@ function App() {
     const { data, error } = await supabase.auth.signInWithPassword({ email: adminEmail, password: adminPassword })
     if (error) {
       setAuthError('Identifiants incorrects ou accès indisponible.')
-    } else if (data.user.email !== 'ibrahima.gueye.prof@gmail.com') {
+    } else if (data.user.email !== adminAddress) {
       await supabase.auth.signOut()
       setAuthError('Ce compte n’est pas autorisé à administrer ce portfolio.')
     }
@@ -218,7 +287,7 @@ function App() {
   }
 
   const saveChanges = async () => {
-    if (!supabase || sessionEmail !== 'ibrahima.gueye.prof@gmail.com') {
+    if (!supabase || sessionEmail !== adminAddress) {
       setAuthError('Connectez-vous pour enregistrer vos modifications.')
       return
     }
@@ -236,6 +305,8 @@ function App() {
       heading_font: headingFont,
       linkedin_url: linkedinUrl,
       github_url: githubUrl,
+      employment_status: employmentStatus || null,
+      maintenance_mode: maintenanceMode,
     }
     if (!contactEmail.trim() || !phone.trim() || !address.trim()) {
       setAuthError('Renseignez l’e-mail, le téléphone et l’adresse de contact.')
@@ -259,6 +330,27 @@ function App() {
     }
     if (experiences.some(experience => !experience.period.trim() || !experience.title.trim() || !experience.details.trim())) {
       setAuthError('Chaque étape du parcours doit avoir une période, un titre et une description.')
+      return
+    }
+    if (resources.some(resource =>
+      !resource.title.trim()
+      || !resource.module.trim()
+      || !resource.theme.trim()
+      || !resource.competence.trim()
+      || !portfolioUrl(resource.url.trim())
+      || (resource.type === 'link' && !externalUrl(resource.url.trim()))
+    )) {
+      setAuthError('Chaque ressource doit avoir un titre, un module, une thématique, une compétence et une adresse valide.')
+      return
+    }
+    if (certifications.some(certification =>
+      !certification.title.trim()
+      || !certification.issuer.trim()
+      || !/^\d{4}-\d{2}-\d{2}$/.test(certification.obtainedAt)
+      || (certification.verificationUrl.trim() && !externalUrl(certification.verificationUrl.trim()))
+      || (certification.attachmentUrl.trim() && !portfolioUrl(certification.attachmentUrl.trim()))
+    )) {
+      setAuthError('Chaque certification doit avoir un titre, un organisme et une date valide. Vérifiez aussi ses liens.')
       return
     }
 
@@ -367,9 +459,115 @@ function App() {
         }
       }
 
+      const { data: existingResources, error: resourcesLookupError } = await supabase.from('portfolio_learning_resources').select('id')
+      if (resourcesLookupError) throw resourcesLookupError
+      const retainedResourceIds = new Set(resources.flatMap(resource => resource.id ? [resource.id] : []))
+      const removedResourceIds = (existingResources ?? []).map(resource => resource.id).filter(id => !retainedResourceIds.has(id))
+      if (removedResourceIds.length) {
+        const { error } = await supabase.from('portfolio_learning_resources').delete().in('id', removedResourceIds)
+        if (error) throw error
+      }
+
+      const savedResources: LearningResource[] = []
+      for (let index = 0; index < resources.length; index += 1) {
+        const resource = resources[index]
+        const record = {
+          title: resource.title.trim(),
+          description: resource.description.trim(),
+          module: resource.module.trim(),
+          theme: resource.theme.trim(),
+          competence: resource.competence.trim(),
+          resource_type: resource.type,
+          resource_url: resource.url.trim(),
+          published: resource.published,
+          display_order: index,
+          updated_at: new Date().toISOString(),
+        }
+        if (resource.id) {
+          const { error } = await supabase.from('portfolio_learning_resources').update(record).eq('id', resource.id)
+          if (error) throw error
+          savedResources.push({
+            id: resource.id,
+            title: record.title,
+            description: record.description,
+            module: record.module,
+            theme: record.theme,
+            competence: record.competence,
+            type: resource.type,
+            url: record.resource_url,
+            published: record.published,
+          })
+        } else {
+          const { data, error } = await supabase.from('portfolio_learning_resources').insert(record).select('id').single()
+          if (error) throw error
+          savedResources.push({
+            id: data.id,
+            title: record.title,
+            description: record.description,
+            module: record.module,
+            theme: record.theme,
+            competence: record.competence,
+            type: resource.type,
+            url: record.resource_url,
+            published: record.published,
+          })
+        }
+      }
+
+      const { data: existingCertifications, error: certificationsLookupError } = await supabase.from('portfolio_certifications').select('id')
+      if (certificationsLookupError) throw certificationsLookupError
+      const retainedCertificationIds = new Set(certifications.flatMap(certification => certification.id ? [certification.id] : []))
+      const removedCertificationIds = (existingCertifications ?? []).map(certification => certification.id).filter(id => !retainedCertificationIds.has(id))
+      if (removedCertificationIds.length) {
+        const { error } = await supabase.from('portfolio_certifications').delete().in('id', removedCertificationIds)
+        if (error) throw error
+      }
+
+      const savedCertifications: Certification[] = []
+      for (let index = 0; index < certifications.length; index += 1) {
+        const certification = certifications[index]
+        const record = {
+          title: certification.title.trim(),
+          issuer: certification.issuer.trim(),
+          obtained_at: certification.obtainedAt,
+          verification_url: certification.verificationUrl.trim(),
+          attachment_url: certification.attachmentUrl.trim(),
+          published: certification.published,
+          display_order: index,
+          updated_at: new Date().toISOString(),
+        }
+        if (certification.id) {
+          const { error } = await supabase.from('portfolio_certifications').update(record).eq('id', certification.id)
+          if (error) throw error
+          savedCertifications.push({
+            id: certification.id,
+            title: record.title,
+            issuer: record.issuer,
+            obtainedAt: record.obtained_at,
+            verificationUrl: record.verification_url,
+            attachmentUrl: record.attachment_url,
+            published: record.published,
+          })
+        } else {
+          const { data, error } = await supabase.from('portfolio_certifications').insert(record).select('id').single()
+          if (error) throw error
+          savedCertifications.push({
+            id: data.id,
+            title: record.title,
+            issuer: record.issuer,
+            obtainedAt: record.obtained_at,
+            verificationUrl: record.verification_url,
+            attachmentUrl: record.attachment_url,
+            published: record.published,
+          })
+        }
+      }
+
       setProjects(savedProjects)
       setSkills(savedSkills)
       setExperiences(savedExperiences)
+      setResources(savedResources)
+      setCertifications(savedCertifications)
       setSaved(true)
       window.setTimeout(() => setSaved(false), 2200)
     } catch (error) {
@@ -388,11 +586,29 @@ function App() {
   const visibleProjects = projects.filter(project => project.published)
   const visibleSkills = skills.filter(skill => skill.published)
   const visibleExperiences = experiences.filter(experience => experience.published)
+  const visibleResources = resources.filter(resource => resource.published)
+  const visibleCertifications = certifications.filter(certification => certification.published)
   const safeLinkedinUrl = externalUrl(linkedinUrl)
   const safeGithubUrl = externalUrl(githubUrl)
+  const isAuthorizedAdmin = sessionEmail === adminAddress
 
   return (
     <div className="site-shell" style={{ '--font-body': `'${bodyFont}'`, '--font-heading': `'${headingFont}'` } as React.CSSProperties}>
+      {maintenanceMode && !isAuthorizedAdmin ? (
+        <main className="maintenance-screen">
+          <div className="maintenance-card">
+            <a className="brand" href="#top" aria-label="Portfolio d'Ibrahima Gueye">
+              <span className="brand-mark">IG</span>
+              <span>{name}</span>
+            </a>
+            <span className="maintenance-label">Maintenance en cours</span>
+            <h1>Le portfolio revient bientôt.</h1>
+            <p>Le site est temporairement indisponible pendant une mise à jour. Merci de revenir un peu plus tard.</p>
+            <button className="admin-trigger" onClick={() => setAdminOpen(true)}><Pencil size={15} /> Admin</button>
+          </div>
+        </main>
+      ) : (
+      <>
       <header className="topbar">
         <a className="brand" href="#top" aria-label="Retour à l'accueil">
           <span className="brand-mark">IG</span>
@@ -405,6 +621,8 @@ function App() {
           <a href="#about" onClick={() => setMenuOpen(false)}>À propos</a>
           <a href="#work" onClick={() => setMenuOpen(false)}>Projets</a>
           <a href="#journey" onClick={() => setMenuOpen(false)}>Parcours</a>
+          {visibleResources.length > 0 && <a href="#resources" onClick={() => setMenuOpen(false)}>Ressources</a>}
+          {visibleCertifications.length > 0 && <a href="#certifications" onClick={() => setMenuOpen(false)}>Certifications</a>}
           <a href="#contact" onClick={() => setMenuOpen(false)}>Contact</a>
           <button className="admin-trigger" onClick={() => setAdminOpen(true)}><Pencil size={15} /> Admin</button>
         </nav>
@@ -413,6 +631,7 @@ function App() {
       <main id="top">
         <section className="hero section-wrap">
           <div className="hero-copy">
+            {employmentStatus && <span className={`profile-status profile-status-${employmentStatus}`}>{employmentStatusLabels[employmentStatus]}</span>}
             <div className="eyebrow"><span className="eyebrow-dot" /> {professionalTitle}</div>
             <h1>La communication<br /><em>qui crée du lien.</em><br /><strong>Le digital qui avance.</strong></h1>
             <p className="hero-intro">{tagline}</p>
@@ -454,10 +673,67 @@ function App() {
           <div className="timeline">{visibleExperiences.map(experience => <div className="timeline-item" key={experience.id ?? experience.title}><span>{experience.period}</span><div><h3>{experience.title}</h3><p>{experience.details}</p></div></div>)}</div>
         </section>
 
-        <section className="contact section-wrap" id="contact"><div className="contact-card"><div><p className="section-kicker">05 / Contact</p><h2>Un projet en tête ?<br /><em>Écrivons la suite.</em></h2></div><div className="contact-actions"><p>Je suis toujours partant pour découvrir une idée, échanger autour d’un projet ou simplement dire bonjour.</p><a className="button button-lime" href={`mailto:${contactEmail}`}>{contactEmail} <ArrowUpRight size={17} /></a><a className="contact-phone" href={`tel:${phone.replace(/[^\d+]/g, '')}`}>{phone} · {address}</a></div></div></section>
+        {visibleResources.length > 0 && (
+          <section className="resources section-wrap" id="resources">
+            <div className="section-heading">
+              <div><p className="section-kicker">05 / Apprentissage</p><h2>Ressources<br /><span>et supports utiles.</span></h2></div>
+              <p className="section-note">Cours, documents et liens sélectionnés</p>
+            </div>
+            <div className="resource-grid">
+              {visibleResources.map(resource => {
+                const url = portfolioUrl(resource.url)
+                return (
+                  <article className="resource-card" key={resource.id ?? resource.title}>
+                    <div className="resource-card-heading">
+                      {resource.type === 'file' ? <FileText size={20} /> : <ExternalLink size={20} />}
+                      <span>{resource.module}</span>
+                    </div>
+                    <h3>{resource.title}</h3>
+                    {resource.description && <p>{resource.description}</p>}
+                    <div className="resource-tags"><span>{resource.theme}</span><span>{resource.competence}</span></div>
+                    {url && <a className="resource-action" href={url} target={externalUrl(url) ? '_blank' : undefined} rel={externalUrl(url) ? 'noreferrer' : undefined}>
+                      {resource.type === 'file' ? 'Consulter le support' : 'Ouvrir la ressource'} <ArrowUpRight size={16} />
+                    </a>}
+                  </article>
+                )
+              })}
+            </div>
+          </section>
+        )}
+
+        {visibleCertifications.length > 0 && (
+          <section className="certifications section-wrap" id="certifications">
+            <div className="section-heading">
+              <div><p className="section-kicker">06 / Certifications</p><h2>Certifié pour<br /><span>aller plus loin.</span></h2></div>
+              <p className="section-note">Formations et attestations obtenues</p>
+            </div>
+            <div className="certification-grid">
+              {visibleCertifications.map(certification => {
+                const attachmentUrl = portfolioUrl(certification.attachmentUrl)
+                const verificationUrl = externalUrl(certification.verificationUrl)
+                return (
+                  <article className="certification-card" key={certification.id ?? certification.title}>
+                    <GraduationCap size={22} />
+                    <h3>{certification.title}</h3>
+                    <p>{certification.issuer}</p>
+                    <span className="certification-date">{new Date(`${certification.obtainedAt}T00:00:00`).toLocaleDateString('fr-FR', { year: 'numeric', month: 'long' })}</span>
+                    <div className="certification-actions">
+                      {attachmentUrl && <a href={attachmentUrl} target={externalUrl(attachmentUrl) ? '_blank' : undefined} rel={externalUrl(attachmentUrl) ? 'noreferrer' : undefined}>Voir l’attestation <ArrowUpRight size={15} /></a>}
+                      {verificationUrl && <a href={verificationUrl} target="_blank" rel="noreferrer">Vérifier <ExternalLink size={15} /></a>}
+                    </div>
+                  </article>
+                )
+              })}
+            </div>
+          </section>
+        )}
+
+        <section className="contact section-wrap" id="contact"><div className="contact-card"><div><p className="section-kicker">07 / Contact</p><h2>Un projet en tête ?<br /><em>Écrivons la suite.</em></h2></div><div className="contact-actions"><p>Je suis toujours partant pour découvrir une idée, échanger autour d’un projet ou simplement dire bonjour.</p><a className="button button-lime" href={`mailto:${contactEmail}`}>{contactEmail} <ArrowUpRight size={17} /></a><a className="contact-phone" href={`tel:${phone.replace(/[^\d+]/g, '')}`}>{phone} · {address}</a></div></div></section>
       </main>
 
       <footer className="footer section-wrap"><div className="footer-top"><div><a className="brand" href="#top"><span className="brand-mark">IG</span><span>{name}</span></a><p className="footer-noor" style={{marginTop:'10px'}}>NOOR DIGITAL</p></div><p>Communication digitale &amp; création<br />{address}</p><div className="socials">{safeLinkedinUrl && <a href={safeLinkedinUrl} target="_blank" rel="noreferrer" aria-label="LinkedIn"><Linkedin size={18} /></a>}{safeGithubUrl && <a href={safeGithubUrl} target="_blank" rel="noreferrer" aria-label="GitHub"><Github size={18} /></a>}<a href={`mailto:${contactEmail}`} aria-label="Email"><Mail size={18} /></a></div></div><div className="footer-bottom"><span>© 2026 {name}</span><span className="footer-noor">NOOR DIGITAL</span><a href="#top">Retour en haut ↑</a></div></footer>
+      </>
+      )}
 
       {adminOpen && (
         <div className="admin-overlay" role="dialog" aria-modal="true" aria-labelledby="admin-title">
@@ -506,6 +782,14 @@ function App() {
                 setExperiences={setExperiences}
                 projects={projects}
                 setProjects={setProjects}
+                employmentStatus={employmentStatus}
+                setEmploymentStatus={setEmploymentStatus}
+                maintenanceMode={maintenanceMode}
+                setMaintenanceMode={setMaintenanceMode}
+                resources={resources}
+                setResources={setResources}
+                certifications={certifications}
+                setCertifications={setCertifications}
                 onSave={() => void saveChanges()}
                 onLogout={() => void handleLogout()}
                 saving={saving}

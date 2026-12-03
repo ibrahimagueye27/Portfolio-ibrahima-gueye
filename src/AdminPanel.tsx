@@ -1,11 +1,15 @@
 import { useState, type ChangeEvent } from 'react'
-import { Check, ImagePlus, Plus, X } from 'lucide-react'
+import { Award, Check, FileText, ImagePlus, Plus, X } from 'lucide-react'
 import { supabase } from './lib/supabase'
 import {
   fontFamilies,
+  type Certification,
+  type EmploymentStatus,
   type Experience,
   type FontFamily,
+  type LearningResource,
   type Project,
+  type ResourceType,
   type Skill,
   type SkillIcon,
 } from './portfolio'
@@ -41,6 +45,14 @@ type AdminPanelProps = {
   setExperiences: (experiences: Experience[]) => void
   projects: Project[]
   setProjects: (projects: Project[]) => void
+  employmentStatus: EmploymentStatus | ''
+  setEmploymentStatus: (value: EmploymentStatus | '') => void
+  maintenanceMode: boolean
+  setMaintenanceMode: (value: boolean) => void
+  resources: LearningResource[]
+  setResources: (resources: LearningResource[]) => void
+  certifications: Certification[]
+  setCertifications: (certifications: Certification[]) => void
   onSave: () => void
   onLogout: () => void
   saving: boolean
@@ -55,6 +67,26 @@ const imageExtensions: Record<string, string> = {
   'image/webp': 'webp',
   'image/gif': 'gif',
 }
+const resourceFileTypes: Record<string, string> = {
+  pdf: 'application/pdf',
+  doc: 'application/msword',
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  ppt: 'application/vnd.ms-powerpoint',
+  pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  xls: 'application/vnd.ms-excel',
+  xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  txt: 'text/plain',
+  odt: 'application/vnd.oasis.opendocument.text',
+  odp: 'application/vnd.oasis.opendocument.presentation',
+  ods: 'application/vnd.oasis.opendocument.spreadsheet',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  png: 'image/png',
+  webp: 'image/webp',
+}
+const resourceFileAccept = '.pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt,.odt,.odp,.ods,.jpg,.jpeg,.png,.webp'
+const certificateFileAccept = '.pdf,.jpg,.jpeg,.png,.webp'
+const maxUploadSize = 20 * 1024 * 1024
 
 function ImageField({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
   const [uploading, setUploading] = useState(false)
@@ -114,6 +146,76 @@ function ImageField({ label, value, onChange }: { label: string; value: string; 
   )
 }
 
+function FileUploadField({
+  label,
+  value,
+  onChange,
+  folder,
+  accept,
+  allowedTypes,
+}: {
+  label: string
+  value: string
+  onChange: (value: string) => void
+  folder: string
+  accept: string
+  allowedTypes: Record<string, string>
+}) {
+  const [uploading, setUploading] = useState(false)
+  const [error, setError] = useState('')
+
+  const uploadFile = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file) return
+
+    setError('')
+    const extension = file.name.split('.').pop()?.toLowerCase() ?? ''
+    const contentType = allowedTypes[extension]
+    if (!contentType || (file.type && file.type !== contentType)) {
+      setError('Format de fichier non pris en charge.')
+      return
+    }
+    if (file.size > maxUploadSize) {
+      setError('Le fichier ne doit pas dépasser 20 Mo.')
+      return
+    }
+    if (!supabase) {
+      setError('Le stockage des fichiers est indisponible.')
+      return
+    }
+
+    setUploading(true)
+    try {
+      const path = `${folder}/${crypto.randomUUID()}.${extension}`
+      const { data, error: uploadError } = await supabase.storage
+        .from('portfolio-assets')
+        .upload(path, file, { contentType, cacheControl: '3600', upsert: false })
+      if (uploadError) throw uploadError
+      onChange(supabase.storage.from('portfolio-assets').getPublicUrl(data.path).data.publicUrl)
+    } catch (uploadError) {
+      const detail = uploadError instanceof Error ? uploadError.message : 'Erreur inconnue'
+      setError(`Envoi impossible : ${detail}`)
+    } finally {
+      setUploading(false)
+    }
+  }
+
+  return (
+    <div className="admin-image-field">
+      <label>{label}</label>
+      <div className="admin-file-tools">
+        {value && <a href={value} target="_blank" rel="noreferrer"><FileText size={16} /> Fichier actuel</a>}
+        <label className="upload-button"><ImagePlus size={16} />{uploading ? 'Envoi…' : 'Importer un fichier'}
+          <input type="file" accept={accept} onChange={event => void uploadFile(event)} disabled={uploading} />
+        </label>
+      </div>
+      <p className="admin-help">PDF, documents bureautiques ou images · 20 Mo maximum.</p>
+      {error && <p className="admin-error" role="alert">{error}</p>}
+    </div>
+  )
+}
+
 function AdminPanel(props: AdminPanelProps) {
   const updateSkill = (index: number, patch: Partial<Skill>) => {
     props.setSkills(props.skills.map((skill, skillIndex) => skillIndex === index ? { ...skill, ...patch } : skill))
@@ -125,6 +227,14 @@ function AdminPanel(props: AdminPanelProps) {
 
   const updateProject = (index: number, patch: Partial<Project>) => {
     props.setProjects(props.projects.map((project, projectIndex) => projectIndex === index ? { ...project, ...patch } : project))
+  }
+
+  const updateResource = (index: number, patch: Partial<LearningResource>) => {
+    props.setResources(props.resources.map((resource, resourceIndex) => resourceIndex === index ? { ...resource, ...patch } : resource))
+  }
+
+  const updateCertification = (index: number, patch: Partial<Certification>) => {
+    props.setCertifications(props.certifications.map((certification, certificationIndex) => certificationIndex === index ? { ...certification, ...patch } : certification))
   }
 
   const addSkill = () => {
@@ -146,6 +256,30 @@ function AdminPanel(props: AdminPanelProps) {
       image: '',
       mediaType: 'image',
       published: true,
+    }])
+  }
+
+  const addResource = () => {
+    props.setResources([...props.resources, {
+      title: '',
+      description: '',
+      module: '',
+      theme: '',
+      competence: '',
+      type: 'file',
+      url: '',
+      published: false,
+    }])
+  }
+
+  const addCertification = () => {
+    props.setCertifications([...props.certifications, {
+      title: '',
+      issuer: '',
+      obtainedAt: '',
+      verificationUrl: '',
+      attachmentUrl: '',
+      published: false,
     }])
   }
 
@@ -171,6 +305,24 @@ function AdminPanel(props: AdminPanelProps) {
           <label>Lien LinkedIn<input type="url" value={props.linkedinUrl} onChange={event => props.setLinkedinUrl(event.target.value)} placeholder="https://…" /></label>
           <label>Lien GitHub<input type="url" value={props.githubUrl} onChange={event => props.setGithubUrl(event.target.value)} placeholder="https://…" /></label>
         </div>
+      </section>
+
+      <section className="admin-section">
+        <h3>Disponibilité et maintenance</h3>
+        <label>Badge affiché sur le profil
+          <select value={props.employmentStatus} onChange={event => props.setEmploymentStatus(event.target.value as EmploymentStatus | '')}>
+            <option value="">Aucun badge</option>
+            <option value="employed">En poste</option>
+            <option value="internship">En stage</option>
+            <option value="available">Disponible</option>
+            <option value="freelance">Disponible en freelance</option>
+          </select>
+        </label>
+        <label className="admin-publish-toggle">
+          <input type="checkbox" checked={props.maintenanceMode} onChange={event => props.setMaintenanceMode(event.target.checked)} />
+          Activer le mode maintenance public
+        </label>
+        <p className="admin-help">Les visiteurs verront un message de maintenance. L’accès Admin reste disponible.</p>
       </section>
 
       <section className="admin-section">
@@ -262,6 +414,68 @@ function AdminPanel(props: AdminPanelProps) {
           </article>
         ))}
         <button type="button" className="add-project" onClick={addProject}><Plus size={16} /> Ajouter un projet</button>
+      </section>
+
+      <section className="admin-section admin-projects">
+        <div className="admin-project-heading"><h3>Ressources pédagogiques</h3><span>{props.resources.length} ressource{props.resources.length > 1 ? 's' : ''}</span></div>
+        <p className="admin-help">Classez chaque support par module, thématique et compétence. Les liens externes acceptent YouTube, articles et plateformes de formation.</p>
+        {props.resources.map((resource, index) => (
+          <article className="admin-project-editor" key={resource.id ?? `new-resource-${index}`}>
+            <div className="admin-project-editor-heading">
+              <FileText size={17} />
+              <strong>{resource.title || `Nouvelle ressource ${index + 1}`}</strong>
+              <button type="button" className="icon-button" onClick={() => {
+                if (window.confirm(`Supprimer « ${resource.title || 'cette ressource'} » ?`)) {
+                  props.setResources(props.resources.filter((_, itemIndex) => itemIndex !== index))
+                }
+              }} aria-label={`Supprimer ${resource.title || 'cette ressource'}`}><X size={17} /></button>
+            </div>
+            <div className="admin-fields-grid">
+              <label>Titre<input value={resource.title} onChange={event => updateResource(index, { title: event.target.value })} required /></label>
+              <label>Type
+                <select value={resource.type} onChange={event => updateResource(index, { type: event.target.value as ResourceType })}>
+                  <option value="file">Support à télécharger</option>
+                  <option value="link">Lien externe</option>
+                </select>
+              </label>
+              <label>Module<input value={resource.module} onChange={event => updateResource(index, { module: event.target.value })} required /></label>
+              <label>Thématique<input value={resource.theme} onChange={event => updateResource(index, { theme: event.target.value })} required /></label>
+              <label>Compétence<input value={resource.competence} onChange={event => updateResource(index, { competence: event.target.value })} required /></label>
+            </div>
+            <label>Description<textarea value={resource.description} onChange={event => updateResource(index, { description: event.target.value })} rows={2} /></label>
+            {resource.type === 'link'
+              ? <label>Lien externe<input type="url" value={resource.url} onChange={event => updateResource(index, { url: event.target.value })} placeholder="https://…" required /></label>
+              : <FileUploadField label="Support de cours" value={resource.url} onChange={url => updateResource(index, { url })} folder="resources" accept={resourceFileAccept} allowedTypes={resourceFileTypes} />}
+            <label className="admin-publish-toggle"><input type="checkbox" checked={resource.published} onChange={event => updateResource(index, { published: event.target.checked })} /> Afficher cette ressource sur le portfolio</label>
+          </article>
+        ))}
+        <button type="button" className="add-project" onClick={addResource}><Plus size={16} /> Ajouter une ressource</button>
+      </section>
+
+      <section className="admin-section admin-projects">
+        <div className="admin-project-heading"><h3>Certifications et attestations</h3><span>{props.certifications.length} certification{props.certifications.length > 1 ? 's' : ''}</span></div>
+        {props.certifications.map((certification, index) => (
+          <article className="admin-project-editor" key={certification.id ?? `new-certification-${index}`}>
+            <div className="admin-project-editor-heading">
+              <Award size={17} />
+              <strong>{certification.title || `Nouvelle certification ${index + 1}`}</strong>
+              <button type="button" className="icon-button" onClick={() => {
+                if (window.confirm(`Supprimer « ${certification.title || 'cette certification'} » ?`)) {
+                  props.setCertifications(props.certifications.filter((_, itemIndex) => itemIndex !== index))
+                }
+              }} aria-label={`Supprimer ${certification.title || 'cette certification'}`}><X size={17} /></button>
+            </div>
+            <div className="admin-fields-grid">
+              <label>Certification<input value={certification.title} onChange={event => updateCertification(index, { title: event.target.value })} required /></label>
+              <label>Organisme<input value={certification.issuer} onChange={event => updateCertification(index, { issuer: event.target.value })} required /></label>
+              <label>Date d’obtention<input type="date" value={certification.obtainedAt} onChange={event => updateCertification(index, { obtainedAt: event.target.value })} required /></label>
+              <label>Lien de vérification (facultatif)<input type="url" value={certification.verificationUrl} onChange={event => updateCertification(index, { verificationUrl: event.target.value })} placeholder="https://…" /></label>
+            </div>
+            <FileUploadField label="Attestation ou certificat (facultatif)" value={certification.attachmentUrl} onChange={attachmentUrl => updateCertification(index, { attachmentUrl })} folder="certifications" accept={certificateFileAccept} allowedTypes={{ pdf: 'application/pdf', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp' }} />
+            <label className="admin-publish-toggle"><input type="checkbox" checked={certification.published} onChange={event => updateCertification(index, { published: event.target.checked })} /> Afficher cette certification sur le portfolio</label>
+          </article>
+        ))}
+        <button type="button" className="add-project" onClick={addCertification}><Plus size={16} /> Ajouter une certification</button>
       </section>
 
       {props.error && <p className="admin-error" role="alert">{props.error}</p>}

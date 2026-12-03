@@ -25,7 +25,7 @@
 - Accès Admin protégé par Supabase Auth.
 - Lecture publique limitée aux contenus publiés.
 - Validation côté formulaire et côté serveur.
-- Uploads limités à JPG, PNG, WebP et PDF selon le module.
+- Uploads limités par module : images jusqu’à 10 Mo; ressources et certificats en PDF, formats Office/ODF, TXT ou images jusqu’à 20 Mo.
 - Messages d'erreur compréhensibles, sans détail technique.
 
 ## Gestion du contenu

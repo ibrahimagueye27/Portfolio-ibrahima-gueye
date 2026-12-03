@@ -249,8 +249,8 @@ h1 strong::after {
 .intro-band { padding-block: 110px 120px; border-top: 1px solid var(--line); }
 .section-kicker { text-transform: uppercase; letter-spacing: .18em; font: 700 11px 'Poppins'; color: var(--muted); margin: 0; }
 .intro-content { display: grid; grid-template-columns: 1.3fr .7fr; gap: 90px; margin-top: 32px; }
-.intro-content h2, .work h2, .journey h2 { font-size: clamp(32px, 4vw, 56px); line-height: 1.1; margin: 0; letter-spacing: -.03em; }
-.intro-content h2 span, .work h2 span, .journey h2 span { color: var(--royal); }
+.intro-content h2, .work h2, .journey h2, .resources h2, .certifications h2 { font-size: clamp(32px, 4vw, 56px); line-height: 1.1; margin: 0; letter-spacing: -.03em; }
+.intro-content h2 span, .work h2 span, .journey h2 span, .resources h2 span, .certifications h2 span { color: var(--royal); }
 .intro-text { padding-top: 8px; }
 .intro-text p { color: var(--muted); font-size: 15px; line-height: 1.8; margin-bottom: 24px; }
 
@@ -326,6 +326,22 @@ h1 strong::after {
 .timeline-item h3 { font-size: 19px; margin: 0 0 7px; letter-spacing: -.02em; }
 .timeline-item p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.7; }
 
+/* ---- RESOURCES AND CERTIFICATIONS ---- */
+.resources, .certifications { border-top: 1px solid var(--line); padding-block: 96px 120px; }
+.resources h2, .certifications h2 { margin-top: 20px; }
+.resource-grid, .certification-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.resource-card, .certification-card { min-width: 0; padding: 24px; border: 1px solid var(--line); border-radius: 16px; background: white; }
+.resource-card-heading { display: flex; align-items: center; gap: 9px; color: var(--royal); font: 700 10px 'Inter'; letter-spacing: .12em; text-transform: uppercase; }
+.resource-card h3, .certification-card h3 { font-size: 19px; line-height: 1.35; margin: 18px 0 8px; }
+.resource-card > p, .certification-card > p { color: var(--muted); font-size: 13px; line-height: 1.7; margin: 0 0 16px; }
+.resource-tags { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 18px; }
+.resource-tags span { border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; color: var(--muted); font: 500 10px 'Inter'; }
+.resource-action, .certification-actions a { display: inline-flex; align-items: center; gap: 7px; color: var(--royal); font: 600 12px 'Inter'; }
+.resource-action { margin-top: 20px; }
+.certification-card > svg { color: var(--royal); }
+.certification-date { display: block; color: var(--muted); font: 600 11px 'Inter'; }
+.certification-actions { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 18px; }
+
 /* ---- CONTACT ---- */
 .contact { padding-bottom: 120px; }
 .contact-card { display: grid; grid-template-columns: 1.1fr .9fr; padding: 64px 72px; border-radius: 20px; background: var(--royal); color: white; }
@@ -348,6 +364,18 @@ h1 strong::after {
 .footer-bottom { display: flex; justify-content: space-between; align-items: center; color: var(--muted); font-size: 11px; margin-top: 60px; flex-wrap: wrap; gap: 10px; }
 .footer-noor { font: 700 11px 'Poppins'; letter-spacing: .15em; color: var(--royal); text-transform: uppercase; }
 .footer-bottom a { color: var(--royal); font-weight: 700; }
+
+/* ---- PROFILE STATUS AND MAINTENANCE ---- */
+.profile-status { display: inline-flex; align-items: center; border-radius: 20px; padding: 7px 12px; margin-bottom: 12px; font: 700 10px 'Inter'; letter-spacing: .08em; text-transform: uppercase; }
+.profile-status-employed { color: var(--success); background: #eaf5ef; }
+.profile-status-internship { color: var(--royal); background: #eef1fa; }
+.profile-status-available { color: #806600; background: #fff9cc; }
+.profile-status-freelance { color: var(--royal); background: #eef1fa; }
+.maintenance-screen { min-height: 100vh; display: grid; place-items: center; padding: 24px; background: var(--bg-soft); }
+.maintenance-card { width: min(560px, 100%); padding: 48px; border: 1px solid var(--line); border-radius: 20px; background: white; box-shadow: 0 20px 60px rgba(37,54,134,.08); }
+.maintenance-label { display: block; margin-top: 48px; color: var(--muted); font: 700 10px 'Poppins'; letter-spacing: .16em; text-transform: uppercase; }
+.maintenance-card h1 { margin: 16px 0; font-size: clamp(36px, 6vw, 54px); }
+.maintenance-card > p { color: var(--muted); font-size: 15px; line-height: 1.8; margin-bottom: 28px; }
 
 /* ---- ADMIN ---- */
 .admin-overlay { position: fixed; z-index: 20; inset: 0; background: rgba(37,54,134,.2); display: grid; place-items: center; padding: 24px; backdrop-filter: blur(6px); }
@@ -395,6 +423,8 @@ h1 strong::after {
 .admin-image-field { margin-bottom: 20px; }
 .admin-image-tools { display: flex; align-items: center; gap: 14px; margin-top: 10px; }
 .admin-image-tools > img { width: 72px; height: 56px; object-fit: cover; border: 1px solid var(--line); border-radius: 7px; }
+.admin-file-tools { display: flex; align-items: center; gap: 14px; margin-top: 10px; }
+.admin-file-tools > a { display: inline-flex; align-items: center; gap: 7px; color: var(--royal); font: 600 11px 'Inter'; }
 .upload-button { width: fit-content; min-height: 38px; display: inline-flex !important; align-items: center; gap: 8px; border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; color: var(--royal) !important; cursor: pointer; font-size: 11px !important; }
 .upload-button:hover { border-color: var(--royal); }
 .upload-button input { display: none; }
@@ -420,6 +450,8 @@ h1 strong::after {
   .projects-grid { grid-template-columns: 1fr; gap: 44px; }
   .project-featured { grid-row: auto; }
   .journey { padding-block: 80px; gap: 50px; }
+  .resources, .certifications { padding-block: 80px; }
+  .resource-grid, .certification-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .contact-card { padding: 44px 32px; }
   .footer-top { flex-wrap: wrap; }
   .footer-bottom { margin-top: 48px; }
@@ -434,6 +466,8 @@ h1 strong::after {
   .skill-card { border-left: 0 !important; border-top: 1px solid var(--line); }
   .skill-card:first-child { border-top: 0; }
   .timeline-item { grid-template-columns: 1fr; gap: 8px; }
+  .resource-grid, .certification-grid { grid-template-columns: 1fr; }
+  .maintenance-card { padding: 32px 24px; }
   .admin-panel { padding: 24px 20px; }
   .admin-fields-grid { grid-template-columns: 1fr; gap: 0; }
   .admin-project-editor { padding: 14px; }

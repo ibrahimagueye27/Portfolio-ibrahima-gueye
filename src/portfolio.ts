@@ -1,5 +1,7 @@
 export type FontFamily = 'Inter' | 'Poppins' | 'Montserrat' | 'Lato' | 'Playfair Display'
 export type SkillIcon = 'sparkles' | 'code' | 'briefcase'
+export type EmploymentStatus = 'employed' | 'internship' | 'available' | 'freelance'
+export type ResourceType = 'file' | 'link'
 
 export type Skill = {
   id?: string
@@ -27,6 +29,28 @@ export type Project = {
   number: string
   image: string
   mediaType: 'image' | 'video'
+  published: boolean
+}
+
+export type LearningResource = {
+  id?: string
+  title: string
+  description: string
+  module: string
+  theme: string
+  competence: string
+  type: ResourceType
+  url: string
+  published: boolean
+}
+
+export type Certification = {
+  id?: string
+  title: string
+  issuer: string
+  obtainedAt: string
+  verificationUrl: string
+  attachmentUrl: string
   published: boolean
 }
 
